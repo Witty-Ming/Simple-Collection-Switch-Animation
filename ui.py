@@ -1,0 +1,103 @@
+import bpy
+from bpy.app.translations import pgettext_iface as iface_
+
+
+def _collection_visibility_state(collection):
+    """返回集合物体的统一可见状态；混合状态或空集合返回 None。"""
+    states = set()
+    pending = [collection]
+    visited_collections = set()
+    visited_objects = set()
+
+    while pending:
+        current = pending.pop()
+        collection_key = current.as_pointer()
+        if collection_key in visited_collections:
+            continue
+        visited_collections.add(collection_key)
+
+        for obj in current.objects:
+            object_key = obj.as_pointer()
+            if object_key in visited_objects:
+                continue
+            visited_objects.add(object_key)
+            states.add(not obj.hide_viewport)
+            if len(states) > 1:
+                return None
+
+        pending.extend(current.children)
+
+    return next(iter(states), None)
+
+
+class EC_PT_main_panel(bpy.types.Panel):
+    bl_label = "Easy Collection"
+    bl_idname = "EC_PT_main_panel"
+    bl_space_type = "VIEW_3D"
+    bl_region_type = "UI"
+    bl_category = "Easy Collection"
+
+    def draw(self, context):
+        layout = self.layout
+        scene = context.scene
+
+        row = layout.row()
+        row.scale_y = 1.4
+        operator = row.operator(
+            "ec.sync_visibility_keyframe",
+            text=iface_("Keyframe Selected Collection"),
+            icon="KEY_HLT",
+        )
+        operator.target_collection_name = ""
+        operator.mode = "SYNC"
+
+        if not scene.ec_collection_history:
+            return
+
+        layout.separator()
+        layout.label(text=iface_("Recorded Collections"), icon="BOOKMARKS")
+
+        column = layout.column(align=True)
+        for index, item in enumerate(scene.ec_collection_history):
+            row = column.row(align=True)
+
+            if item.collection:
+                row.label(
+                    text=item.collection.name,
+                    icon="OUTLINER_COLLECTION",
+                )
+                visibility_state = _collection_visibility_state(item.collection)
+
+                show_operator = row.operator(
+                    "ec.sync_visibility_keyframe",
+                    text="",
+                    icon="HIDE_OFF",
+                    depress=visibility_state is True,
+                )
+                show_operator.target_collection_name = item.collection.name
+                show_operator.mode = "SHOW"
+
+                hide_operator = row.operator(
+                    "ec.sync_visibility_keyframe",
+                    text="",
+                    icon="HIDE_ON",
+                    depress=visibility_state is False,
+                )
+                hide_operator.target_collection_name = item.collection.name
+                hide_operator.mode = "HIDE"
+
+                clear_operator = row.operator(
+                    "ec.clear_visibility_animation",
+                    text="",
+                    icon="TRASH",
+                )
+                clear_operator.target_collection_name = item.collection.name
+            else:
+                row.label(text=iface_("<Missing Collection>"), icon="ERROR")
+
+            remove_operator = row.operator(
+                "ec.remove_history",
+                text="",
+                icon="X",
+            )
+            remove_operator.index = index

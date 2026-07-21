@@ -1,0 +1,24 @@
+schema_version = "1.0.0"
+id = "easy_collection_visibility_keyframes"
+name = "Easy Collection Visibility Keyframes"
+version = "1.0.0"
+tagline = "Keyframe collection viewport and render visibility in one click"
+maintainer = "WittyMing"
+type = "add-on"
+website = "ttps://space.bilibili.com/263206115"
+tags = ["Animation", "3D View", "User Interface"]
+blender_version_min = "5.0.0"
+license = ["SPDX:GPL-3.0-or-later"]
+copyright = ["2026 WittyMing"]
+
+[build]
+paths_exclude_pattern = [
+    "__pycache__/",
+    "*.pyc",
+    ".*",
+    "*.zip",
+    "*.blend",
+    "*.bak",
+    "*~",
+    "dist/",
+]
