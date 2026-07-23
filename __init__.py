@@ -9,7 +9,7 @@ from . import ui
 bl_info = {
     "name": "Easy Collection Visibility Keyframes",
     "author": "WittyMing",
-    "version": (1, 0, 0),
+    "version": (1, 0, 1),
     "blender": (5, 0, 0),
     "location": "3D View > Sidebar > Easy Collection",
     "description": "Synchronize collection viewport and render visibility, then insert keyframes",
@@ -42,6 +42,11 @@ def register():
     bpy.types.Scene.ec_collection_history = bpy.props.CollectionProperty(
         type=properties.CollectionHistoryItem,
     )
+    bpy.types.Scene.ec_target_collection_name = bpy.props.StringProperty(
+        name="Collection",
+        description="Collection selected for visibility keyframing",
+        default="",
+    )
 
     for cls in OPERATOR_CLASSES:
         bpy.utils.register_class(cls)
@@ -59,6 +64,8 @@ def unregister():
 
     if hasattr(bpy.types.Scene, "ec_collection_history"):
         del bpy.types.Scene.ec_collection_history
+    if hasattr(bpy.types.Scene, "ec_target_collection_name"):
+        del bpy.types.Scene.ec_target_collection_name
 
     for cls in reversed(PROPERTY_CLASSES):
         bpy.utils.unregister_class(cls)

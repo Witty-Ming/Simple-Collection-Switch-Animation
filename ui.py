@@ -41,14 +41,23 @@ class EC_PT_main_panel(bpy.types.Panel):
         layout = self.layout
         scene = context.scene
 
+        layout.prop_search(
+            scene,
+            "ec_target_collection_name",
+            bpy.data,
+            "collections",
+            text=iface_("Collection"),
+            icon="OUTLINER_COLLECTION",
+        )
+
         row = layout.row()
         row.scale_y = 1.4
         operator = row.operator(
             "ec.sync_visibility_keyframe",
-            text=iface_("Keyframe Selected Collection"),
+            text=iface_("Keyframe Collection"),
             icon="KEY_HLT",
         )
-        operator.target_collection_name = ""
+        operator.target_collection_name = scene.ec_target_collection_name
         operator.mode = "SYNC"
 
         if not scene.ec_collection_history:

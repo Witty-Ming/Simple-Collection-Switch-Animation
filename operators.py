@@ -51,45 +51,11 @@ def _iter_collection_objects(collection):
         pending.extend(current.children)
 
 
-def _find_selected_outliner_collection(context):
-    """从所有窗口的大纲视图中查找第一个选中的集合。"""
-    window_manager = getattr(context, "window_manager", None)
-    if window_manager is None:
+def _get_target_collection(collection_name):
+    """通过集合数据块名称查找目标集合。"""
+    if not collection_name:
         return None
-
-    for window in window_manager.windows:
-        screen = window.screen
-        for area in screen.areas:
-            if area.type != "OUTLINER":
-                continue
-
-            region = next(
-                (item for item in area.regions if item.type == "WINDOW"),
-                None,
-            )
-            if region is None:
-                continue
-
-            try:
-                with context.temp_override(
-                    window=window,
-                    screen=screen,
-                    area=area,
-                    region=region,
-                ):
-                    for data_block in getattr(bpy.context, "selected_ids", ()):
-                        if isinstance(data_block, bpy.types.Collection):
-                            return data_block
-            except (AttributeError, RuntimeError):
-                LOGGER.exception("读取大纲视图选中集合失败")
-
-    return None
-
-
-def _get_target_collection(context, collection_name):
-    if collection_name:
-        return bpy.data.collections.get(collection_name)
-    return _find_selected_outliner_collection(context)
+    return bpy.data.collections.get(collection_name)
 
 
 def _iter_action_fcurve_collections(obj):
@@ -185,10 +151,7 @@ class EC_OT_sync_visibility_keyframe(bpy.types.Operator):
         return iface_(descriptions.get(mode, cls.bl_description))
 
     def execute(self, context):
-        target_collection = _get_target_collection(
-            context,
-            self.target_collection_name,
-        )
+        target_collection = _get_target_collection(self.target_collection_name)
 
         if target_collection is None:
             if self.target_collection_name:
@@ -196,7 +159,7 @@ class EC_OT_sync_visibility_keyframe(bpy.types.Operator):
                     name=self.target_collection_name,
                 )
             else:
-                message = iface_("No collection is selected in an Outliner")
+                message = iface_("No collection is selected")
             self.report({"ERROR"}, message)
             return {"CANCELLED"}
 

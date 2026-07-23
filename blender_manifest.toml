@@ -1,12 +1,12 @@
 schema_version = "1.0.0"
 id = "easy_collection_visibility_keyframes"
 name = "Easy Collection Visibility Keyframes"
-version = "1.0.0"
+version = "1.0.1"
 tagline = "Keyframe collection viewport and render visibility in one click"
 maintainer = "WittyMing"
 type = "add-on"
 website = "https://space.bilibili.com/263206115"
-tags = ["Animation", "3D View", "User Interface"]
+tags = ["Animation"]
 blender_version_min = "5.0.0"
 license = ["SPDX:GPL-3.0-or-later"]
 copyright = ["2026 WittyMing"]
@@ -20,5 +20,8 @@ paths_exclude_pattern = [
     "*.blend",
     "*.bak",
     "*~",
+    "PixPin_*.png",
+    "wanvas-export-*.png",
+    "wanvas-export-*.jpg",
     "dist/",
 ]
