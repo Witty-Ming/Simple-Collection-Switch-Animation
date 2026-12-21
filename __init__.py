@@ -1,6 +1,7 @@
 import bpy
 
 from . import operators
+from . import overlay
 from . import properties
 from . import translation
 from . import ui
@@ -57,6 +58,8 @@ def register():
 
 
 def unregister():
+    overlay.shutdown()
+
     for cls in reversed(PANEL_CLASSES):
         bpy.utils.unregister_class(cls)
 

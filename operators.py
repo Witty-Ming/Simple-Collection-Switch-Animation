@@ -3,7 +3,9 @@ import logging
 import bpy
 from bpy.app.translations import pgettext_iface as iface_
 
+from . import overlay
 from . import properties
+from . import ui
 
 
 LOGGER = logging.getLogger(__name__)
@@ -305,13 +307,23 @@ class EC_OT_remove_history(bpy.types.Operator):
         return {"FINISHED"}
 
 
-def _redraw_ui(context):
-    window_manager = context.window_manager
-    for window in window_manager.windows:
-        for area in window.screen.areas:
-            if area.type == "VIEW_3D":
-                for region in area.regions:
-                    region.tag_redraw()
+def _find_ui_region(context):
+    """Sidebar region the drag runs in (falls back to the first 3D view sidebar)."""
+    region = context.region
+    if region is not None and region.type == "UI":
+        return region
+    area = context.area
+    areas = [area] if area is not None and area.type == "VIEW_3D" else []
+    areas += [a for a in context.window.screen.areas if a.type == "VIEW_3D"]
+    for candidate in areas:
+        for candidate_region in candidate.regions:
+            if candidate_region.type == "UI":
+                return candidate_region
+    return None
+
+
+ANIM_RATE = 0.35        # fraction of the remaining distance covered per tick
+ANIM_TICK = 1.0 / 60.0
 
 
 class EC_OT_drag_history(bpy.types.Operator):
@@ -323,68 +335,105 @@ class EC_OT_drag_history(bpy.types.Operator):
     index: bpy.props.IntProperty(options={"HIDDEN"})
 
     def invoke(self, context, event):
-        history = context.scene.ec_collection_history
-        if not 0 <= self.index < len(history):
+        scene = context.scene
+        history = scene.ec_collection_history
+        count = len(history)
+        if count < 2 or not 0 <= self.index < count:
             return {"CANCELLED"}
 
-        self._scene_name = context.scene.name
-        self._start_index = self.index
-        self._current_index = self.index
+        self._scene_name = scene.name
+        self._region = _find_ui_region(context)
+        if self._region is None:
+            return {"CANCELLED"}
         self._start_y = event.mouse_y
-        properties.DRAG_STATE["index"] = self.index
+        self._timer = None
 
+        collection = history[self.index].collection
+        state = properties.DRAG_STATE
+        properties.reset_drag_state()
+        state.update(
+            active=True,
+            start=self.index,
+            target=self.index,
+            count=count,
+            weights=[1.0 if i == self.index else 0.0 for i in range(count)],
+            ghost_y=event.mouse_y - self._region.y,
+            region=self._region.as_pointer(),
+            name=collection.name if collection else iface_("<Missing Collection>"),
+            color_tag=getattr(collection, "color_tag", "NONE") if collection else "NONE",
+            visible=ui._collection_visibility_state(collection) if collection else None,
+        )
+
+        overlay.ensure_handler()
         context.window.cursor_modal_set("SCROLL_Y")
         context.workspace.status_text_set(
             iface_("Drag to reorder  |  Release: drop  |  Esc: cancel")
         )
-        context.window_manager.modal_handler_add(self)
-        self._timer = context.window_manager.event_timer_add(
-            0.1, window=context.window,
-        )
-        _redraw_ui(context)
+        wm = context.window_manager
+        wm.modal_handler_add(self)
+        self._timer = wm.event_timer_add(ANIM_TICK, window=context.window)
+        overlay.redraw_ui()
         return {"RUNNING_MODAL"}
 
-    def _finish(self, context):
-        timer = getattr(self, "_timer", None)
-        if timer is not None:
-            context.window_manager.event_timer_remove(timer)
+    def _finish(self, context, fade=True):
+        if self._timer is not None:
+            context.window_manager.event_timer_remove(self._timer)
             self._timer = None
-        properties.DRAG_STATE["index"] = -1
         context.window.cursor_modal_restore()
         context.workspace.status_text_set(None)
-        _redraw_ui(context)
+        properties.DRAG_STATE["active"] = False
+        if fade:
+            overlay.start_fade()
+        else:
+            overlay.shutdown()
+        overlay.redraw_ui()
+
+    def _animate(self):
+        state = properties.DRAG_STATE
+        changed = False
+        weights = state["weights"]
+        for position, weight in enumerate(weights):
+            goal = 1.0 if position == state["target"] else 0.0
+            if abs(goal - weight) < 0.01:
+                new_weight = goal
+            else:
+                new_weight = weight + (goal - weight) * ANIM_RATE
+            if new_weight != weight:
+                weights[position] = new_weight
+                changed = True
+        return changed
 
     def modal(self, context, event):
         scene = bpy.data.scenes.get(self._scene_name)
-        if scene is None:
-            self._finish(context)
+        state = properties.DRAG_STATE
+        if scene is None or len(scene.ec_collection_history) != state["count"]:
+            self._finish(context, fade=False)
             return {"CANCELLED"}
-        history = scene.ec_collection_history
+
+        if event.type == "TIMER":
+            if self._animate():
+                overlay.redraw_ui()
+            return {"RUNNING_MODAL"}
 
         if event.type == "MOUSEMOVE":
-            row_height = (
-                properties.ROW_HEIGHT_PX * context.preferences.system.ui_scale
-            )
+            row_height = properties.ROW_HEIGHT_PX * context.preferences.system.ui_scale
             offset = int(round((self._start_y - event.mouse_y) / row_height))
-            target = max(0, min(len(history) - 1, self._start_index + offset))
-            if target != self._current_index:
-                history.move(self._current_index, target)
-                self._current_index = target
-                properties.DRAG_STATE["index"] = target
-                _redraw_ui(context)
+            state["target"] = max(0, min(state["count"] - 1, state["start"] + offset))
+            state["ghost_y"] = event.mouse_y - self._region.y
+            overlay.redraw_ui()
             return {"RUNNING_MODAL"}
 
         if event.type in {"ESC", "RIGHTMOUSE"} and event.value == "PRESS":
-            if self._current_index != self._start_index:
-                history.move(self._current_index, self._start_index)
             self._finish(context)
             return {"CANCELLED"}
 
-        if event.type in {"RET", "NUMPAD_ENTER"} and event.value == "PRESS":
-            self._finish(context)
-            return {"FINISHED"}
-
-        if event.type == "LEFTMOUSE" and event.value == "RELEASE":
+        if (
+            (event.type == "LEFTMOUSE" and event.value == "RELEASE")
+            or (event.type in {"RET", "NUMPAD_ENTER"} and event.value == "PRESS")
+        ):
+            start, target = state["start"], state["target"]
+            if start != target:
+                scene.ec_collection_history.move(start, target)
             self._finish(context)
             return {"FINISHED"}
 

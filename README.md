@@ -15,7 +15,7 @@
 - 可单独清除集合内物体的可见性动画，不影响其他动画通道。
 - 支持从历史记录移除集合，不会删除该集合已有的动画。
 - 已记录集合以紧凑的“图层”样式排列（类似 Photoshop 图层面板），每项一个方框，单个眼睛按钮切换显示/隐藏，双击名称可重命名。
-- 拖动柄（⋮⋮）可调整已记录集合的顺序：按住拖动柄并上下拖动，松开放下，Esc 取消。
+- 拖动柄（⋮⋮）可调整已记录集合的顺序：按住拖动柄，该行会吸附在光标上，其余行平滑让位，松开放下，Esc 取消。
 - 支持英文与简体中文界面。
 - 支持 Blender 5.x 分层动作数据。
 
@@ -99,6 +99,7 @@ easy_collection_visibility_keyframes/
 ├── blender_manifest.toml
 ├── LICENSE
 ├── operators.py
+├── overlay.py
 ├── properties.py
 ├── ui.py
 └── translation/
