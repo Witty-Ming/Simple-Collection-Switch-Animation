@@ -38,4 +38,7 @@ data = {
     "Remove this collection from history without changing animation": "从历史记录中移除此集合，不更改动画",
     "History item no longer exists": "历史记录项已不存在",
     "Removed from history: {name}": "已从历史记录中移除：{name}",
+    "Reorder Recorded Collection": "调整记录顺序",
+    "Press and drag up or down to reorder this collection": "按住并上下拖动以调整此集合的顺序",
+    "Drag to reorder  |  Release: drop  |  Esc: cancel": "拖动调整顺序  |  松开：放下  |  Esc：取消",
 }
