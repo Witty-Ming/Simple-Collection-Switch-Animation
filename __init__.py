@@ -9,7 +9,7 @@ from . import ui
 bl_info = {
     "name": "Easy Collection Visibility Keyframes",
     "author": "WittyMing",
-    "version": (1, 0, 1),
+    "version": (1, 1, 0),
     "blender": (5, 0, 0),
     "location": "3D View > Sidebar > Easy Collection",
     "description": "Synchronize collection viewport and render visibility, then insert keyframes",
@@ -26,6 +26,7 @@ OPERATOR_CLASSES = (
     operators.EC_OT_sync_visibility_keyframe,
     operators.EC_OT_clear_visibility_animation,
     operators.EC_OT_remove_history,
+    operators.EC_OT_drag_history,
 )
 
 PANEL_CLASSES = (

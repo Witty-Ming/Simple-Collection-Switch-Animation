@@ -3,6 +3,8 @@ import logging
 import bpy
 from bpy.app.translations import pgettext_iface as iface_
 
+from . import properties
+
 
 LOGGER = logging.getLogger(__name__)
 VISIBILITY_DATA_PATHS = {"hide_viewport", "hide_render"}
@@ -301,3 +303,93 @@ class EC_OT_remove_history(bpy.types.Operator):
             iface_("Removed from history: {name}").format(name=collection_name),
         )
         return {"FINISHED"}
+
+
+def _redraw_ui(context):
+    window_manager = context.window_manager
+    for window in window_manager.windows:
+        for area in window.screen.areas:
+            if area.type == "VIEW_3D":
+                for region in area.regions:
+                    region.tag_redraw()
+
+
+class EC_OT_drag_history(bpy.types.Operator):
+    bl_idname = "ec.drag_history"
+    bl_label = "Reorder Recorded Collection"
+    bl_description = (
+        "Click the grip, move the mouse up or down to reorder, "
+        "then click again to drop (Esc to cancel)"
+    )
+    bl_options = {"UNDO", "INTERNAL"}
+
+    index: bpy.props.IntProperty(options={"HIDDEN"})
+
+    def invoke(self, context, event):
+        history = context.scene.ec_collection_history
+        if not 0 <= self.index < len(history):
+            return {"CANCELLED"}
+
+        self._scene_name = context.scene.name
+        self._start_index = self.index
+        self._current_index = self.index
+        self._start_y = event.mouse_y
+        self._pressed = False
+        properties.DRAG_STATE["index"] = self.index
+
+        context.window.cursor_modal_set("SCROLL_Y")
+        context.workspace.status_text_set(
+            iface_("Move mouse to reorder  |  Click: drop  |  Esc: cancel")
+        )
+        context.window_manager.modal_handler_add(self)
+        _redraw_ui(context)
+        return {"RUNNING_MODAL"}
+
+    def _finish(self, context):
+        properties.DRAG_STATE["index"] = -1
+        context.window.cursor_modal_restore()
+        context.workspace.status_text_set(None)
+        _redraw_ui(context)
+
+    def modal(self, context, event):
+        scene = bpy.data.scenes.get(self._scene_name)
+        if scene is None:
+            self._finish(context)
+            return {"CANCELLED"}
+        history = scene.ec_collection_history
+
+        if event.type == "MOUSEMOVE":
+            row_height = (
+                properties.ROW_HEIGHT_PX * context.preferences.system.ui_scale
+            )
+            offset = int(round((self._start_y - event.mouse_y) / row_height))
+            target = max(0, min(len(history) - 1, self._start_index + offset))
+            if target != self._current_index:
+                history.move(self._current_index, target)
+                self._current_index = target
+                properties.DRAG_STATE["index"] = target
+                _redraw_ui(context)
+            return {"RUNNING_MODAL"}
+
+        if event.type in {"ESC", "RIGHTMOUSE"} and event.value == "PRESS":
+            if self._current_index != self._start_index:
+                history.move(self._current_index, self._start_index)
+            self._finish(context)
+            return {"CANCELLED"}
+
+        if event.type in {"RET", "NUMPAD_ENTER"} and event.value == "PRESS":
+            self._finish(context)
+            return {"FINISHED"}
+
+        if event.type == "LEFTMOUSE":
+            if event.value == "PRESS":
+                self._pressed = True
+            elif event.value == "RELEASE" and self._pressed:
+                self._finish(context)
+                return {"FINISHED"}
+            return {"RUNNING_MODAL"}
+
+        if event.type in {"WHEELUPMOUSE", "WHEELDOWNMOUSE"}:
+            return {"PASS_THROUGH"}
+
+        return {"RUNNING_MODAL"}

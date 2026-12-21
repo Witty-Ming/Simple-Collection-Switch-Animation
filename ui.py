@@ -1,6 +1,10 @@
 import bpy
 from bpy.app.translations import pgettext_iface as iface_
 
+from . import properties
+
+ROW_SCALE = 0.9
+
 
 def _collection_visibility_state(collection):
     """返回集合物体的统一可见状态；混合状态或空集合返回 None。"""
@@ -66,47 +70,62 @@ class EC_PT_main_panel(bpy.types.Panel):
         layout.separator()
         layout.label(text=iface_("Recorded Collections"), icon="BOOKMARKS")
 
+        dragging_index = properties.DRAG_STATE["index"]
+
+        # Layer-style stack: aligned boxes sit flush against each other.
         column = layout.column(align=True)
         for index, item in enumerate(scene.ec_collection_history):
-            row = column.row(align=True)
+            box = column.box()
+            row = box.row(align=True)
+            row.scale_y = ROW_SCALE
 
-            if item.collection:
-                row.label(
-                    text=item.collection.name,
-                    icon="OUTLINER_COLLECTION",
-                )
-                visibility_state = _collection_visibility_state(item.collection)
-
-                show_operator = row.operator(
-                    "ec.sync_visibility_keyframe",
-                    text="",
-                    icon="HIDE_OFF",
-                    depress=visibility_state is True,
-                )
-                show_operator.target_collection_name = item.collection.name
-                show_operator.mode = "SHOW"
-
-                hide_operator = row.operator(
-                    "ec.sync_visibility_keyframe",
-                    text="",
-                    icon="HIDE_ON",
-                    depress=visibility_state is False,
-                )
-                hide_operator.target_collection_name = item.collection.name
-                hide_operator.mode = "HIDE"
-
-                clear_operator = row.operator(
-                    "ec.clear_visibility_animation",
-                    text="",
-                    icon="TRASH",
-                )
-                clear_operator.target_collection_name = item.collection.name
-            else:
-                row.label(text=iface_("<Missing Collection>"), icon="ERROR")
-
-            remove_operator = row.operator(
-                "ec.remove_history",
+            # Drag handle
+            grip = row.operator(
+                "ec.drag_history",
                 text="",
-                icon="X",
+                icon="GRIP",
+                emboss=False,
+                depress=(index == dragging_index),
             )
-            remove_operator.index = index
+            grip.index = index
+
+            collection = item.collection
+            if collection is None:
+                row.label(text=iface_("<Missing Collection>"), icon="ERROR")
+                row.operator("ec.remove_history", text="", icon="X", emboss=False).index = index
+                continue
+
+            visibility_state = _collection_visibility_state(collection)
+
+            # Single eye toggle (like a Photoshop layer)
+            eye = row.row(align=True)
+            eye.active = visibility_state is not None
+            toggle = eye.operator(
+                "ec.sync_visibility_keyframe",
+                text="",
+                icon="HIDE_ON" if visibility_state is False else "HIDE_OFF",
+                emboss=False,
+            )
+            toggle.target_collection_name = collection.name
+            toggle.mode = "HIDE" if visibility_state is True else "SHOW"
+
+            # Collection name (double-click to rename), colour tag as icon
+            name_row = row.row(align=True)
+            name_row.active = visibility_state is not False
+            color_tag = getattr(collection, "color_tag", "NONE")
+            icon = (
+                "OUTLINER_COLLECTION"
+                if color_tag in {"NONE", ""}
+                else "COLLECTION_" + color_tag
+            )
+            name_row.prop(collection, "name", text="", icon=icon, emboss=False)
+
+            clear = row.operator(
+                "ec.clear_visibility_animation",
+                text="",
+                icon="TRASH",
+                emboss=False,
+            )
+            clear.target_collection_name = collection.name
+
+            row.operator("ec.remove_history", text="", icon="X", emboss=False).index = index
