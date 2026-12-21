@@ -1,7 +1,7 @@
 schema_version = "1.0.0"
 id = "easy_collection_visibility_keyframes"
 name = "Easy Collection Visibility Keyframes"
-version = "1.1.0"
+version = "1.1.1"
 tagline = "Keyframe collection viewport and render visibility in one click"
 maintainer = "WittyMing"
 type = "add-on"

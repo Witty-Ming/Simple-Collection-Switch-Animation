@@ -39,6 +39,6 @@ data = {
     "History item no longer exists": "历史记录项已不存在",
     "Removed from history: {name}": "已从历史记录中移除：{name}",
     "Reorder Recorded Collection": "调整记录顺序",
-    "Click the grip, move the mouse up or down to reorder, then click again to drop (Esc to cancel)": "点击拖动柄，上下移动鼠标调整顺序，再次点击放下（Esc 取消）",
-    "Move mouse to reorder  |  Click: drop  |  Esc: cancel": "移动鼠标调整顺序  |  单击：放下  |  Esc：取消",
+    "Press and drag up or down to reorder this collection": "按住并上下拖动以调整此集合的顺序",
+    "Drag to reorder  |  Release: drop  |  Esc: cancel": "拖动调整顺序  |  松开：放下  |  Esc：取消",
 }

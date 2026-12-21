@@ -9,7 +9,7 @@ from . import ui
 bl_info = {
     "name": "Easy Collection Visibility Keyframes",
     "author": "WittyMing",
-    "version": (1, 1, 0),
+    "version": (1, 1, 1),
     "blender": (5, 0, 0),
     "location": "3D View > Sidebar > Easy Collection",
     "description": "Synchronize collection viewport and render visibility, then insert keyframes",

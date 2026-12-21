@@ -1,8 +1,6 @@
 import bpy
 from bpy.app.translations import pgettext_iface as iface_
 
-from . import properties
-
 ROW_SCALE = 0.9
 
 
@@ -70,8 +68,6 @@ class EC_PT_main_panel(bpy.types.Panel):
         layout.separator()
         layout.label(text=iface_("Recorded Collections"), icon="BOOKMARKS")
 
-        dragging_index = properties.DRAG_STATE["index"]
-
         # Layer-style stack: aligned boxes sit flush against each other.
         column = layout.column(align=True)
         for index, item in enumerate(scene.ec_collection_history):
@@ -79,15 +75,8 @@ class EC_PT_main_panel(bpy.types.Panel):
             row = box.row(align=True)
             row.scale_y = ROW_SCALE
 
-            # Drag handle
-            grip = row.operator(
-                "ec.drag_history",
-                text="",
-                icon="GRIP",
-                emboss=False,
-                depress=(index == dragging_index),
-            )
-            grip.index = index
+            # Drag handle (toggle button: fires on press, so drag starts at once)
+            row.prop(item, "drag_handle", text="", icon="GRIP", emboss=False)
 
             collection = item.collection
             if collection is None:

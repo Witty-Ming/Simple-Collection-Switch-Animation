@@ -317,10 +317,7 @@ def _redraw_ui(context):
 class EC_OT_drag_history(bpy.types.Operator):
     bl_idname = "ec.drag_history"
     bl_label = "Reorder Recorded Collection"
-    bl_description = (
-        "Click the grip, move the mouse up or down to reorder, "
-        "then click again to drop (Esc to cancel)"
-    )
+    bl_description = "Press and drag up or down to reorder this collection"
     bl_options = {"UNDO", "INTERNAL"}
 
     index: bpy.props.IntProperty(options={"HIDDEN"})
@@ -334,18 +331,24 @@ class EC_OT_drag_history(bpy.types.Operator):
         self._start_index = self.index
         self._current_index = self.index
         self._start_y = event.mouse_y
-        self._pressed = False
         properties.DRAG_STATE["index"] = self.index
 
         context.window.cursor_modal_set("SCROLL_Y")
         context.workspace.status_text_set(
-            iface_("Move mouse to reorder  |  Click: drop  |  Esc: cancel")
+            iface_("Drag to reorder  |  Release: drop  |  Esc: cancel")
         )
         context.window_manager.modal_handler_add(self)
+        self._timer = context.window_manager.event_timer_add(
+            0.1, window=context.window,
+        )
         _redraw_ui(context)
         return {"RUNNING_MODAL"}
 
     def _finish(self, context):
+        timer = getattr(self, "_timer", None)
+        if timer is not None:
+            context.window_manager.event_timer_remove(timer)
+            self._timer = None
         properties.DRAG_STATE["index"] = -1
         context.window.cursor_modal_restore()
         context.workspace.status_text_set(None)
@@ -381,13 +384,9 @@ class EC_OT_drag_history(bpy.types.Operator):
             self._finish(context)
             return {"FINISHED"}
 
-        if event.type == "LEFTMOUSE":
-            if event.value == "PRESS":
-                self._pressed = True
-            elif event.value == "RELEASE" and self._pressed:
-                self._finish(context)
-                return {"FINISHED"}
-            return {"RUNNING_MODAL"}
+        if event.type == "LEFTMOUSE" and event.value == "RELEASE":
+            self._finish(context)
+            return {"FINISHED"}
 
         if event.type in {"WHEELUPMOUSE", "WHEELDOWNMOUSE"}:
             return {"PASS_THROUGH"}
